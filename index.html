@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Onamga yurak</title>
+<meta name="claude:search" content="A 3D beating heart made of small hearts, a greeting for a mother in Uzbek. Each tap shows a wish and fills the heart; after seven taps the hearts burst and spell a surprise message. Gentle music can be turned on.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#2a1230;color:#fff1e6;font:18px Georgia,serif;text-align:center}
+canvas{position:fixed;inset:0;touch-action:none}
+header,footer{position:fixed;left:0;right:0;padding:16px;z-index:1}
+header{top:env(safe-area-inset-top,0px)}
+footer{bottom:env(safe-area-inset-bottom,0px)}
+h1{margin:0;font-weight:400;font-size:clamp(30px,8vw,52px);color:#ffc9a8}
+#w{min-height:3em;max-width:30ch;margin:8px auto;font-size:21px}
+button{font:inherit;color:inherit;background:#46204f;border:1px solid #9a6a9f;border-radius:99px;padding:10px 20px}
+</style>
+</head>
+<body>
+<header><h1>Oyijonim</h1><div id="w" aria-live="polite"></div></header>
+<footer><button id="m">Musiqani yoqish</button></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const wishes=['Sog‘-salomat bo‘ling.','Mehringiz uchun katta rahmat.','Umringiz uzoq bo‘lsin.','Duolaringiz menga eng katta boylik.','Siz borsiz, uyimiz issiq.','Charchamang, biz yoningizdamiz.','Sizni juda yaxshi ko‘raman!'];
+let ac,timer,step=0;
+function play(){const f=[523,659,784,659,440,523,659,523,349,440,523,440,392,494,587,494][step++%16],o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.1,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+1.6);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1.6)}
+$('m').onclick=()=>{if(timer){clearInterval(timer);timer=0;$('m').textContent='Musiqani yoqish'}else{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();play();timer=setInterval(play,450);$('m').textContent='Musiqani o‘chirish'}};
+let typed='',since=0,n=0,last=0;
+function say(s){typed=s;since=performance.now();last=since}
+if(!window.THREE){$('w').textContent='3D kutubxona yuklanmadi. Internetni tekshirib, sahifani yangilang.'}else{
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(R.domElement);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(40,1,.1,200);
+let D=20;
+function resize(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();D=Math.max(20,15/C.aspect);C.position.z=D}
+addEventListener('resize',resize);resize();
+const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d');
+x.fillStyle='#fff';x.beginPath();x.moveTo(32,58);x.bezierCurveTo(-14,28,12,-6,32,18);x.bezierCurveTo(52,-6,78,28,32,58);x.fill();
+const tex=new THREE.CanvasTexture(cv);
+function cloud(N,size){
+  const g=new THREE.BufferGeometry(),pos=new Float32Array(N*3),col=new Float32Array(N*3);
+  for(let i=0;i<N;i++)new THREE.Color(['#ff4d6d','#ff758f','#ff8fa3','#ffccd5','#e5383b'][i%5]).toArray(col,i*3);
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const o=new THREE.Points(g,new THREE.PointsMaterial({size,map:tex,vertexColors:true,transparent:true,alphaTest:.1,depthWrite:false}));
+  o.frustumCulled=false;S.add(o);return{o,g,pos};
+}
+const N=2400,H=cloud(N,.5),F=cloud(150,.45);
+const heart=[];
+for(let i=0;i<N;i++){const a=Math.random()*Math.PI*2,r=i%3?1:Math.sqrt(Math.random()),z=(Math.random()-.5)*2;
+  const k=r*.32*Math.sqrt(1-z*z*.7);
+  heart.push([16*Math.sin(a)**3*k,(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*k,z*1.6])}
+const tc=document.createElement('canvas');tc.width=300;tc.height=290;const y=tc.getContext('2d');
+y.font='bold 62px Arial';y.textAlign='center';y.fillText('OYIJON',150,60,296);y.fillText('SIZNI',150,130);y.fillText('YAXSHI',150,200,296);y.fillText('KO‘RAMIZ',150,270,296);
+const d=y.getImageData(0,0,300,290).data,text=[];
+for(let j=0;j<290;j+=3)for(let i=0;i<300;i+=3)if(d[(j*300+i)*4+3]>128)text.push([(i-150)*.036,(145-j)*.036,0]);
+text.sort(()=>Math.random()-.5);
+for(let i=0;i<N*3;i++)H.pos[i]=(Math.random()-.5)*50;
+const fl=[];for(let i=0;i<150;i++)fl.push([(Math.random()-.5)*26,Math.random()*30-15,(Math.random()-.5)*10-3]);
+let taps=0,kick=0,done=0,boom=0;
+R.domElement.onclick=()=>{
+  if(done){done=0;taps=0;say('Yurakni yana bosing.');return}
+  taps++;kick=1;
+  for(let i=0;i<N;i+=3)for(let j=0;j<3;j++)H.pos[i*3+j]*=1.15;
+  if(taps>=7){done=1;boom=performance.now();say('Umringiz uzoq bo‘lsin, sog‘-salomat bo‘ling!')}
+  else say(wishes[taps-1]+' ('+taps+'/7)');
+};
+say('Yurakni 7 marta bosing. Ichida syurpriz bor.');
+(function frame(now){
+  const t=now/1000,beat=(.4+taps*.1)*(1+Math.pow(Math.max(0,Math.sin(t*5)),8)*.07+kick*.12);
+  kick*=.9;
+  const ry=done?0:Math.sin(t*.7)*.7,c=Math.cos(ry),s=Math.sin(ry);
+  for(let i=0;i<N;i++){
+    let X,Y,Z;
+    if(done&&now-boom<900){const p=heart[i],m=2+(i%7)*.4;X=p[0]*m;Y=p[1]*m;Z=p[2]*m}
+    else if(done){const p=text[i%text.length];X=p[0];Y=p[1]+Math.sin(t*2+i)*.05;Z=p[2]}
+    else{const p=heart[i],b=beat;X=(p[0]*c+p[2]*s)*b;Y=p[1]*b;Z=(p[2]*c-p[0]*s)*b}
+    H.pos[i*3]+=(X-H.pos[i*3])*.06;H.pos[i*3+1]+=(Y-H.pos[i*3+1])*.06;H.pos[i*3+2]+=(Z-H.pos[i*3+2])*.06;
+  }
+  fl.forEach((p,i)=>{p[1]+=done?.07:.02;if(p[1]>15)p[1]=-15;F.pos.set([p[0]+Math.sin(t+i)*.4,p[1],p[2]],i*3)});
+  H.g.attributes.position.needsUpdate=F.g.attributes.position.needsUpdate=true;
+  if(typed)$('w').textContent=typed.slice(0,Math.floor((now-since)/45));
+  R.render(S,C);requestAnimationFrame(frame);
+})(performance.now());
+}
+</script>
+</body>
+</html>
